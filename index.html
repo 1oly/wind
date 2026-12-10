@@ -522,6 +522,7 @@ var fleetEstimateTimeoutId = null;
 var ACTUAL_PRODUCTION_URL = 'https://raw.githubusercontent.com/1oly/wind/main/script/wind_actuals.json';
 var actualProductionPromise = null;
 var actualProductionData = null;
+var forecastRefTime = null;
 
 if (applyFiltersBtn) {
   applyFiltersBtn.addEventListener('click', applyFilters);
@@ -709,7 +710,7 @@ function refreshActualProductionDisplay() {
     updateFleetActualsContributions(info.onshoreText, info.offshoreText);
   }).catch(function() {
     updateFleetActualsTotal('No data');
-    updateFleetActualsDetails('Actual production unavailable right now.');
+    updateFleetActualsDetails(formatActualProductionInfo({}).detailText);
     updateFleetActualsContributions('–', '–');
   });
 }
@@ -731,19 +732,12 @@ function formatActualProductionInfo(data) {
     data.latest_timestamp_utc ||
     getLatestAreaTimestamp(data.areas) ||
     data.generated_at;
-  var isFresh = timestamp ? isTimestampFresh(timestamp, 60) : false;
-  var freshnessSuffix = isFresh ? '' : '?';
-  var totalText = totalGw !== null ? formatGigawatts(totalGw) + ' GW' + freshnessSuffix : 'No data';
+  var totalText = totalGw !== null ? formatGigawatts(totalGw) + ' GW' : 'No data';
 
-  var detailParts = [];
-  if (timestamp) {
-    var timestampText = formatActualTimestamp(timestamp);
-    if (timestampText) {
-      var syncLabel = isFresh ? 'In sync' : 'Out of sync';
-      detailParts.push(syncLabel + ' – Updated ' + timestampText);
-    }
-  }
-  var detailText = detailParts.length ? detailParts.join(' • ') : 'Awaiting data.';
+  // show both timestamps and let the reader judge staleness
+  var detailText =
+    'Forecast: ' + (forecastRefTime ? formatActualTimestamp(forecastRefTime) : '…') +
+    ' • Production: ' + (timestamp ? formatActualTimestamp(timestamp) : '–');
   return {
     totalText: totalText,
     detailText: detailText,
@@ -1452,14 +1446,6 @@ function parseTimestampToDate(timestamp) {
   return date;
 }
 
-function isTimestampFresh(timestamp, maxMinutes) {
-  var date = parseTimestampToDate(timestamp);
-  if (!date) return false;
-  var ageMs = Math.abs(Date.now() - date.getTime());
-  var limit = (typeof maxMinutes === 'number' && isFinite(maxMinutes) ? maxMinutes : 60) * 60000;
-  return ageMs <= limit;
-}
-
 function updateFilterStatistics(features) {
   if (!filterCapacitySumEl || !filterHistogramEl) return;
   var totalCapacityKw = 0;
@@ -1741,6 +1727,8 @@ $.getJSON("https://raw.githubusercontent.com/1oly/wind/main/script/wind10m.json"
   if (document.getElementById('windToggle').checked) velocityLayer.addTo(map);
   $(".refDate").html(data[0].header.refTime.substr(0, 10));
   $(".refTime").html(data[0].header.refTime.substr(11, 8));
+  forecastRefTime = data[0].header.refTime;
+  refreshActualProductionDisplay();
 });
 
 var sidebar = L.control.sidebar({

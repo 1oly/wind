@@ -66,7 +66,8 @@ def _get_with_retry(session: requests.Session, params: dict[str, Any]) -> reques
         if response.status_code != 429 or attempt == 3:
             response.raise_for_status()
             return response
-        time.sleep(float(response.headers.get("Retry-After") or 10 * 2**attempt))
+        # cap the wait so a long Retry-After can't hold up the forecast commit
+        time.sleep(min(60.0, float(response.headers.get("Retry-After") or 10 * 2**attempt)))
     raise AssertionError("unreachable")
 
 
