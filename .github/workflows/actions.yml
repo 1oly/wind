@@ -38,7 +38,10 @@ jobs:
           DMI_API_KEY: ${{ secrets.DMI_API_KEY }}
         run: python forecastedr_script_DINI.py
 
+      # Energi Data Service rate-limits (429); a failed fetch keeps the previous
+      # actuals instead of blocking the forecast commit below
       - name: fetch wind actuals
+        continue-on-error: true
         run: python elec_map_script.py --output wind_actuals.json
 
       - name: commit and push

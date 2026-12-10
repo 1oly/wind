@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -58,33 +59,38 @@ def _coerce_float(value: Any) -> float | None:
     return converted
 
 
-def fetch_latest_production(
-    price_area: str,
-    session: requests.Session,
-    limit: int,
-) -> PriceAreaProduction:
+def _get_with_retry(session: requests.Session, params: dict[str, Any]) -> requests.Response:
+    # Energi Data Service started answering 429 (Nov 2026); honour Retry-After and back off
+    for attempt in range(4):
+        response = session.get(DATASET_URL, params=params, timeout=REQUEST_TIMEOUT)
+        if response.status_code != 429 or attempt == 3:
+            response.raise_for_status()
+            return response
+        time.sleep(float(response.headers.get("Retry-After") or 10 * 2**attempt))
+    raise AssertionError("unreachable")
+
+
+def fetch_latest_production(session: requests.Session, limit: int) -> list[PriceAreaProduction]:
+    # one request for both areas, newest rows first, instead of 500 rows per area
     params = {
         "limit": limit,
-        "filter": json.dumps({"PriceArea": price_area}),
+        "sort": "Minutes5UTC DESC",
+        "filter": json.dumps({"PriceArea": list(PRICE_AREAS)}),
     }
-    response = session.get(DATASET_URL, params=params, timeout=REQUEST_TIMEOUT)
-    response.raise_for_status()
-    payload = response.json()
-    records = payload.get("records") or []
-    if not records:
-        raise RuntimeError(f"No production records returned for {price_area}.")
-
-    latest_record = max(records, key=lambda record: record.get("Minutes5UTC", ""))
-    timestamp = latest_record.get("Minutes5UTC")
-    if not timestamp:
-        raise RuntimeError(f"No timestamp found for latest {price_area} record.")
-
-    return PriceAreaProduction(
-        price_area=price_area,
-        timestamp_utc=timestamp,
-        onshore_mw=_coerce_float(latest_record.get("OnshoreWindPower")),
-        offshore_mw=_coerce_float(latest_record.get("OffshoreWindPower")),
-    )
+    records = _get_with_retry(session, params).json().get("records") or []
+    entries = []
+    for price_area in PRICE_AREAS:
+        area_records = [r for r in records if r.get("PriceArea") == price_area and r.get("Minutes5UTC")]
+        if not area_records:
+            raise RuntimeError(f"No production records returned for {price_area}.")
+        latest_record = max(area_records, key=lambda record: record["Minutes5UTC"])
+        entries.append(PriceAreaProduction(
+            price_area=price_area,
+            timestamp_utc=latest_record["Minutes5UTC"],
+            onshore_mw=_coerce_float(latest_record.get("OnshoreWindPower")),
+            offshore_mw=_coerce_float(latest_record.get("OffshoreWindPower")),
+        ))
+    return entries
 
 
 def summarize_totals(entries: list[PriceAreaProduction]) -> dict[str, Any]:
@@ -107,10 +113,7 @@ def _sum_numbers(values: Any) -> float | None:
 
 
 def collect_production(limit: int) -> dict[str, Any]:
-    session = requests.Session()
-    entries: list[PriceAreaProduction] = []
-    for price_area in PRICE_AREAS:
-        entries.append(fetch_latest_production(price_area, session, limit))
+    entries = fetch_latest_production(requests.Session(), limit)
 
     areas = {entry.price_area: entry.to_dict() for entry in entries}
     payload = {
@@ -151,8 +154,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--limit",
         type=int,
-        default=500,
-        help="Number of rows to request per price area (defaults to 500).",
+        default=12,
+        help="Number of newest rows to request across both price areas (defaults to 12).",
     )
     return parser.parse_args()
 
