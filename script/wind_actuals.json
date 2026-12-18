@@ -1,26 +1,26 @@
 {
-  "generated_at": "2026-12-17T21:22:43.868662+00:00",
+  "generated_at": "2026-12-18T00:52:32.291068+00:00",
   "source": "https://api.energidataservice.dk/dataset/ElectricityProdex5MinRealtime",
   "areas": {
     "DK1": {
       "price_area": "DK1",
-      "timestamp_utc": "2026-12-17T21:20:00",
-      "onshore_mw": 964.119995,
-      "offshore_mw": 1259.150024,
-      "total_mw": 2223.270019
+      "timestamp_utc": "2026-12-18T00:50:00",
+      "onshore_mw": 874.22998,
+      "offshore_mw": 1428.439941,
+      "total_mw": 2302.669921
     },
     "DK2": {
       "price_area": "DK2",
-      "timestamp_utc": "2026-12-17T21:20:00",
-      "onshore_mw": 18.530001,
-      "offshore_mw": 0.3,
-      "total_mw": 18.830001
+      "timestamp_utc": "2026-12-18T00:50:00",
+      "onshore_mw": 84.639999,
+      "offshore_mw": 77.220001,
+      "total_mw": 161.86
     }
   },
   "totals": {
-    "onshore_mw": 982.649996,
-    "offshore_mw": 1259.450024,
-    "total_mw": 2242.10002
+    "onshore_mw": 958.869979,
+    "offshore_mw": 1505.659942,
+    "total_mw": 2464.529921
   },
-  "latest_timestamp_utc": "2026-12-17T21:20:00"
+  "latest_timestamp_utc": "2026-12-18T00:50:00"
 }
